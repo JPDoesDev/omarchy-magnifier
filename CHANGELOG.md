@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Security
 
 - No fallback to `/tmp` for the state files. Without `XDG_RUNTIME_DIR` the plugin used fixed file names in `/tmp`, where another local user could plant or change the lock screen flag, the frozen views and the other state files. The state files are now only ever in `$XDG_RUNTIME_DIR`: without it the Hyprland side does not load (one notification says why), the command line tool stops with an error, and `install.sh --uninstall` removes no runtime files. A set variable is not enough either: the directory has to be yours with mode `700`. `/run/user/<uid>` is taken as is; any other path is checked once per config load (the Hyprland side) and on every call (the command line tool).
@@ -81,7 +83,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `omarchy-magnifier` command line tool: `zoom in|out|toggle|preset|off|set <n>|status`, `jump next|prev`, `lock on|off|toggle|status`, `unfreeze`.
 - `install.sh` that adds the settings block and the `dofile` line to `hyprland.lua`, links the command line tool into `~/.local/bin` and reloads Hyprland; `install.sh --uninstall` reverses it.
 
-[Unreleased]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JPDoesDev/omarchy-magnifier/releases/tag/v1.0.0
