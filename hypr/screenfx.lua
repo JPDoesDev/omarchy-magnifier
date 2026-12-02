@@ -36,7 +36,16 @@ return function(mag)
     if not f then return frozen end
     for line in f:lines() do
       local id, zoom, cx, cy = line:match("^(%d+)%s+([%d.]+)%s+([%d.]+)%s+([%d.]+)")
-      if id then frozen[tonumber(id)] = { zoom = tonumber(zoom), cx = tonumber(cx), cy = tonumber(cy) } end
+      id, zoom, cx, cy = tonumber(id), tonumber(zoom), tonumber(cx), tonumber(cy)
+      -- These numbers go into the shader source: take only a complete entry
+      -- with a zoom the plugin could have written (1 / zoom is in the shader).
+      if id and zoom and cx and cy and zoom >= 1 then
+        frozen[id] = {
+          zoom = math.min(zoom, cfg.max_zoom),
+          cx = math.max(0, math.min(1, cx)),
+          cy = math.max(0, math.min(1, cy)),
+        }
+      end
     end
     f:close()
     return frozen

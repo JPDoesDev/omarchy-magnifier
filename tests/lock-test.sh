@@ -253,8 +253,11 @@ end
 local function allow_subprocesses()
   io.popen, os.execute = real_popen, real_execute
 end
-forbid_subprocesses()
+-- The config load itself may start one process (init.lua checks a runtime
+-- directory that is not /run/user/<uid>, as the scratch one here); the budget
+-- under test is the timer callback's, so the ban starts after the load.
 S, mag = fresh(nil)
+forbid_subprocesses()
 local ok, err = pcall(function() S:fire_timers({ type = "oneshot", timeout = 50 }) end)
 stub.check(ok, "a sync that writes the flag starts no process", err)
 stub.check(stub.exists(FLAG), "that sync still writes the flag")
@@ -264,8 +267,8 @@ ok, err = pcall(function() mag.lock.sync() end)
 stub.check(ok, "a sync with a matching layout starts no process", err)
 allow_subprocesses()
 pause_guard()
-forbid_subprocesses()
 S, mag = fresh(nil)
+forbid_subprocesses()
 ok, err = pcall(function() S:fire_timers({ type = "oneshot" }) end)
 stub.check(ok, "a sync paused by the reload guard starts no process", err)
 stub.eq(reloads(S), 0, "and it reloads nothing")

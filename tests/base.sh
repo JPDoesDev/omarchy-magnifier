@@ -36,7 +36,7 @@ require_command() {
   command -v "$command" >/dev/null || fail "required command is available: $command"
 }
 
-# Point HOME, XDG_RUNTIME_DIR and XDG_STATE_HOME at a throwaway directory so
+# Point HOME, XDG_CONFIG_HOME, XDG_RUNTIME_DIR and XDG_STATE_HOME at a throwaway directory so
 # the plugin never reads or writes a real file, and point the reload guard's
 # state directory at a scratch path. Omarchy's omarchy-hyprland-reload-guard
 # creates that directory, with one file per paused Hyprland instance, while a
@@ -46,9 +46,11 @@ scratch_env() {
   MAG_TEST_TMP=$(mktemp -d)
   trap 'rm -rf "$MAG_TEST_TMP"' EXIT
   mkdir -p "$MAG_TEST_TMP/home" "$MAG_TEST_TMP/runtime" "$MAG_TEST_TMP/state"
+  chmod 700 "$MAG_TEST_TMP/runtime" # the plugin takes only an owner-only runtime directory
 
   export MAG_TEST_TMP
   export HOME="$MAG_TEST_TMP/home"
+  export XDG_CONFIG_HOME="$MAG_TEST_TMP/home/.config"
   export XDG_RUNTIME_DIR="$MAG_TEST_TMP/runtime"
   export XDG_STATE_HOME="$MAG_TEST_TMP/state"
   export OMARCHY_HYPRLAND_RELOAD_GUARD_STATE_DIR="$MAG_TEST_TMP/reload-guard"

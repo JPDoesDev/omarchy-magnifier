@@ -229,4 +229,17 @@ stub.eq(S:last_config("decoration.screen_shader"), "", "invert = false leaves th
 stub.remove(FROZEN)
 stub.remove(SHADER)
 stub.remove(INVERT)
+
+-- A frozen file with entries the plugin could not have written: the numbers go
+-- into the shader source, so a broken entry is dropped and the rest is limited.
+stub.write_file(FROZEN, "0 0 0.5 0.5\n1 1.2.3 0.5 0.5\n2 99 7 0.5\n3 2.0000 0.25000 0.75000\n")
+S = stub.new()
+mag = S:load(nil)
+local hardened = stub.read_file(SHADER)
+stub.lacks(hardened, "wl_output == 0", "a frozen entry with zoom 0 is dropped (no division by zero in the shader)")
+stub.lacks(hardened, "wl_output == 1", "a frozen entry with a zoom that is not a number is dropped")
+stub.contains(hardened, "if (wl_output == 2) { float z = 10.0000; vec2 o = clamp(vec2(1.00000, 0.50000)", "a frozen entry beyond the limits is clamped to max_zoom and 0..1")
+stub.contains(hardened, "if (wl_output == 3) { float z = 2.0000;", "a good frozen entry is kept")
+stub.remove(FROZEN)
+stub.remove(SHADER)
 LUA

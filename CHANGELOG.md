@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- No fallback to `/tmp` for the state files. Without `XDG_RUNTIME_DIR` the plugin used fixed file names in `/tmp`, where another local user could plant or change the lock screen flag, the frozen views and the other state files. The state files are now only ever in `$XDG_RUNTIME_DIR`: without it the Hyprland side does not load (one notification says why), the command line tool stops with an error, and `install.sh --uninstall` removes no runtime files. A set variable is not enough either: the directory has to be yours with mode `700`. `/run/user/<uid>` is taken as is; any other path is checked once per config load (the Hyprland side) and on every call (the command line tool).
+- `omarchy-magnifier doctor` no longer copies the notification history, which holds the text of every notification from every app. `doctor --with-notifications` copies it on request, with a warning.
+- The `doctor` folder and its files are owner-only (`0700` / `0600`), and `doctor` takes only a new or empty directory of yours, not a symbolic link and not a directory it cannot list.
+- The `doctor` folder holds less: only the magnifier's binds instead of every bind of the config, only the magnifier lines of the shell journal instead of every `omarchy-shell` line, and `monitors.json` without the serial numbers (the `serial` field, and the copy of it in `description`). It ends with a reminder to read the files before attaching them to a public issue.
+- The frozen views file is checked when read, because its numbers go into the generated shader: an entry that is not complete, or with a zoom below 1, is dropped, and the others are limited to `max_zoom` and to `0..1`.
+- A line of the saved monitor memory whose numbers do not parse is dropped when the state file is read.
+- `install.sh` refuses a checkout path with a quote, a backslash or a line break, because the path is written into `hyprland.lua` inside a Lua string.
+- The GitHub Actions workflow runs with a read-only token (`permissions: contents: read`).
+
+### Fixed
+
+- `install.sh --uninstall` also removes the colour inversion flag and the mouse lock retry counter from `$XDG_RUNTIME_DIR`; an inversion left on came back after a reinstall.
+
 ## [1.2.0] - 2026-11-20
 
 ### Added

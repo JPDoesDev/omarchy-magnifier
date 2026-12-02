@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Control the Magnifier plugin (zoom, monitor jump, mouse lock)
-# omarchy:args=zoom <in|out|toggle|preset|off|set N|status> | invert <on|off|toggle|status> | jump <next|prev> | lock <on|off|toggle|status> | unfreeze | status | doctor [DIR]
+# omarchy:args=zoom <in|out|toggle|preset|off|set N|status> | invert <on|off|toggle|status> | jump <next|prev> | lock <on|off|toggle|status> | unfreeze | status | doctor [--with-notifications] [DIR]
 # omarchy:examples=omarchy-magnifier zoom in | omarchy-magnifier zoom set 3 | omarchy-magnifier lock toggle | omarchy-magnifier doctor
 
 # Thin CLI over the plugin's Lua API. Hyprland evaluates the call in its config
@@ -10,7 +10,9 @@
 
 set -euo pipefail
 
-RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+# The plugin's state files are only ever in $XDG_RUNTIME_DIR (checked below);
+# there is no fallback to a shared directory such as /tmp.
+RUNTIME="${XDG_RUNTIME_DIR:-}"
 UNLOCK_FILE="$RUNTIME/omarchy-magnifier-unlocked"
 FROZEN_FILE="$RUNTIME/omarchy-magnifier-frozen"
 INVERT_FILE="$RUNTIME/omarchy-magnifier-inverted"
@@ -33,8 +35,13 @@ Usage: omarchy-magnifier <command>
   unfreeze                 drop every frozen (kept magnified) monitor view
   status                   zoom, lock state and frozen monitors in one go
   doctor [DIR]             save config errors, Hyprland's log tail, the plugin's
-                           state files and the shell journal into DIR (default:
-                           ~/omarchy-magnifier-doctor-<date>) and print a summary
+                           state files and the magnifier lines of the shell
+                           journal into DIR (a new or empty directory; default:
+                           ~/omarchy-magnifier-doctor-<date>), readable by you
+                           only, and print a summary
+  doctor --with-notifications [DIR]
+                           also copy the notification history, which holds the
+                           text of every notification from every app
 USAGE
 }
 
@@ -91,17 +98,60 @@ print_status() {
 # Everything a bug report needs, in one folder, before a reboot wipes the
 # Hyprland log. Runtime Lua errors (the yellow banner) are only in that log;
 # `hyprctl configerrors` never lists them.
+#
+# The folder is meant to be attached to a public issue, so it is private until
+# then (owner-only directory and files) and holds as little as the report
+# needs: only the magnifier's binds and journal lines, no monitor serial
+# numbers, and no notification history unless it is asked for.
+# Hyprland repeats the serial number at the end of `description`
+# ("<make> <model> <serial>"), so it is taken out of both fields.
+MONITORS_FILTER='map(
+  (.serial // "") as $serial
+  | del(.serial)
+  | if ($serial | length) > 0 and (.description | type) == "string" then
+      .description |= (rtrimstr($serial) | split($serial) | join("[serial]") | sub(" +$"; ""))
+    else . end
+)'
+
 doctor() {
-  local out=${1:-$HOME/omarchy-magnifier-doctor-$(date +%Y%m%d-%H%M%S)}
-  local log
-  mkdir -p "$out"
+  local out="" notifications=0 arg log state
+  for arg in "$@"; do
+    case $arg in
+      --with-notifications) notifications=1 ;;
+      "") ;;
+      -*) die "unknown doctor option: $arg" ;;
+      *) out=$arg ;;
+    esac
+  done
+  [[ -n $out ]] || out=$HOME/omarchy-magnifier-doctor-$(date +%Y%m%d-%H%M%S)
+  state=${XDG_STATE_HOME:-$HOME/.local/state}
+
+  umask 077
+  local contents
+  out=${out%/}
+  [[ -n $out ]] || die "name a new or empty directory"
+  # A link could point the private bundle at a directory someone else chose.
+  [[ ! -L $out ]] || die "$out is a symbolic link; name a real directory"
+  if [[ -e $out ]]; then
+    [[ -d $out && -O $out ]] || die "$out is not a directory of yours"
+    # A directory that cannot be listed must not pass for an empty one.
+    [[ -r $out && -w $out && -x $out ]] || die "$out is not readable and writable; name a new or empty directory"
+    contents=$(ls -A -- "$out") || die "cannot list $out"
+    [[ -z $contents ]] || die "$out is not empty; name a new or empty directory"
+  else
+    mkdir -p -- "$out"
+  fi
+  chmod 700 -- "$out"
+
   {
     hyprctl version 2>&1 | head -n 1
     omarchy version 2>/dev/null || true
   } >"$out/versions.txt"
   hyprctl configerrors >"$out/configerrors.txt" 2>&1 || true
-  hyprctl -j monitors >"$out/monitors.json" 2>/dev/null || true
-  hyprctl binds >"$out/binds.txt" 2>/dev/null || true
+  hyprctl -j monitors 2>/dev/null | jq "$MONITORS_FILTER" >"$out/monitors.json" 2>/dev/null || true
+  # Only the magnifier's own binds (hyprctl prints one blank-line-separated
+  # block per bind), not every key and command of the user's config.
+  hyprctl binds 2>/dev/null | awk -v RS= -v ORS='\n\n' 'tolower($0) ~ /magnifier/' >"$out/binds.txt" || true
   print_status >"$out/status.txt" 2>&1 || true
   cp -- "$RUNTIME"/omarchy-magnifier* "$out/" 2>/dev/null || true
   [[ -f $LOCK_FLAG ]] && cp -- "$LOCK_FLAG" "$out/"
@@ -109,8 +159,12 @@ doctor() {
     [[ -f $log ]] || continue
     tail -n 500 "$log" >"$out/hyprland-$(basename "$(dirname "$log")").log"
   done
-  journalctl --user -b --no-pager -o short-iso 2>/dev/null | grep -iE "omarchy-shell|magnif" >"$out/shell.log" || true
-  cp -- "${XDG_STATE_HOME:-$HOME/.local/state}"/omarchy/notifications/history/*.json "$out/" 2>/dev/null || true
+  journalctl --user -b --no-pager -o short-iso 2>/dev/null | grep -iE "magnif|ZoomOsd" >"$out/shell.log" || true
+  if ((notifications)); then
+    mkdir -p -- "$out/notifications"
+    cp -- "$state"/omarchy/notifications/history.json "$state"/omarchy/notifications/history/*.json \
+      "$out/notifications/" 2>/dev/null || true
+  fi
 
   echo "config errors (hyprctl configerrors):"
   if grep -q '[^[:space:]]' "$out/configerrors.txt" 2>/dev/null; then
@@ -124,10 +178,22 @@ doctor() {
   fi
   printf 'magnifier binds: %s\n' "$(grep -ci magnifier "$out/binds.txt" 2>/dev/null || echo 0)"
   cat "$out/status.txt"
-  echo "saved to $out"
+  echo "saved to $out (readable by you only)"
+  echo "Read the files before you attach them to a public issue: the Hyprland log tail can name your windows and programs."
+  if ((notifications)); then
+    echo "$out/notifications holds the text of your notifications from every app. Remove what is private first."
+  fi
 }
 
 (($#)) || { usage; exit 1; }
+
+case $1 in
+  -h | --help | help) usage; exit 0 ;;
+esac
+
+if [[ $RUNTIME != /* || ! -d $RUNTIME || ! -O $RUNTIME || $(stat -c %a -- "$RUNTIME") != 700 ]]; then
+  die "XDG_RUNTIME_DIR must be set to a directory that only you can use (yours, mode 700); the plugin keeps its state files only there"
+fi
 
 case $1 in
   zoom)
@@ -168,7 +234,7 @@ case $1 in
     ;;
   unfreeze) eval_lua 'OmarchyMagnifier.unfreeze_all()' ;;
   status) print_status ;;
-  doctor) doctor "${2:-}" ;;
+  doctor) doctor "${@:2}" ;;
   -h | --help | help) usage ;;
   *) usage; exit 1 ;;
 esac

@@ -38,8 +38,9 @@ return function(mag)
       local z = line:match("^zoom ([%d.]+)$")
       if z then saved_zoom = tonumber(z) end
       local name, x, y, mz = line:match("^mem (%S+) ([%d.-]+) ([%d.-]+) ([%d.]+)$")
-      if name then
-        mag.state.memory[name] = { x = tonumber(x), y = tonumber(y), zoom = tonumber(mz) }
+      x, y, mz = tonumber(x), tonumber(y), tonumber(mz)
+      if name and x and y and mz then
+        mag.state.memory[name] = { x = x, y = y, zoom = mz }
       end
     end
     f:close()

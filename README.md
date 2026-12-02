@@ -186,7 +186,7 @@ omarchy-magnifier jump prev        # same as Super + Ctrl + Scroll up
 omarchy-magnifier lock on|off|toggle|status
 omarchy-magnifier unfreeze         # drop every frozen view
 omarchy-magnifier status           # zoom, lock state and frozen monitors in one go
-omarchy-magnifier doctor           # save everything a bug report needs into one folder
+omarchy-magnifier doctor           # save everything a bug report needs into one private folder
 ```
 
 The same functions are reachable from any Hyprland Lua file through the `OmarchyMagnifier` table, for example `hyprctl eval 'OmarchyMagnifier.zoom_set(4)'`.
@@ -217,11 +217,13 @@ Two kinds of error look alike on screen and live in different places:
 
 Also, a failed `hyprctl eval` (the command line tool uses it) leaves its error in `hyprctl configerrors` until the next `hyprctl reload`, even though the config is fine.
 
-Start with the collector. It saves the config errors, the log tail, the plugin's state files and the shell journal lines into one folder and prints a summary, so do this before rebooting:
+Start with the collector. It saves the config errors, the log tail, the plugin's state files and the magnifier lines of the shell journal into one folder and prints a summary, so do this before rebooting:
 
 ```bash
 omarchy-magnifier doctor
 ```
+
+The folder (`~/omarchy-magnifier-doctor-<date>`, or the new or empty directory you name) and its files are readable by you only. It holds the magnifier's binds but not the rest of your key bindings, your monitor list without the serial numbers, and no notifications. The tail of Hyprland's log can name your windows and programs, so read the files before you attach them to a public issue. `omarchy-magnifier doctor --with-notifications` also copies Omarchy's notification history, which holds the text of every notification from every app; use it only when a report needs it, and remove what is private first.
 
 Then, if you need to narrow it down, run these in a terminal, in this order.
 
@@ -275,6 +277,8 @@ omarchy plugin remove jpdoesdev.magnifier
 `install.sh --uninstall` removes the marked settings block and the `dofile(...)` line from `~/.config/hypr/hyprland.lua`, removes the `~/.local/bin/omarchy-magnifier` symlink, deletes the mouse lock rule file and the runtime files, sets the zoom back to 100%, disables the popup plugin and reloads Hyprland. `omarchy plugin remove` then deletes the checkout. Nothing is left behind, and no `sudo` is needed at any point.
 
 ## How it works
+
+The plugin keeps its state files only in `$XDG_RUNTIME_DIR`, which only you can read and write and which a reboot empties. It never falls back to `/tmp` or another shared directory: without `XDG_RUNTIME_DIR` (Hyprland does not start without it either), or when it names a directory that is not yours with mode `700`, the plugin does not load and the command line tool stops with an error.
 
 Zoom is Hyprland's own `cursor:zoom_factor`. The plugin wraps it in Lua: it clamps every change to `min_zoom..max_zoom`, saves the level to `$XDG_RUNTIME_DIR/omarchy-magnifier-state` and puts it back when the config loads, because every Hyprland reload (a theme change, a monitor event, a toggle) resets the zoom to 1. A 500 ms timer catches changes the plugin did not make itself, such as the pinch gesture or Omarchy's own `Super + Ctrl + Z`, and keeps them within the limits too.
 

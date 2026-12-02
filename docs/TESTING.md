@@ -6,7 +6,7 @@
 tests/run
 ```
 
-Runs every `tests/*-test.sh` file and summarises. The Lua tests run the plugin's modules against `tests/hl-stub.lua`, a stand-in for Hyprland's Lua API that records every bind, gesture, monitor rule and timer, so settings handling, clamping, persistence, the jump, the lock and the shader generator are all exercised without a running compositor. `osd-model-test.sh` tests the popup's layout math in `ZoomOsdModel.js` with Node and is skipped when Node is not installed.
+Runs every `tests/*-test.sh` file and summarises. The Lua tests run the plugin's modules against `tests/hl-stub.lua`, a stand-in for Hyprland's Lua API that records every bind, gesture, monitor rule and timer, so settings handling, clamping, persistence, the jump, the lock and the shader generator are all exercised without a running compositor. `runtime-dir-test.sh` checks that nothing falls back to `/tmp` without `XDG_RUNTIME_DIR`, and `doctor-test.sh` runs the collector against stand-in session commands and checks what the folder holds and who can read it. `osd-model-test.sh` tests the popup's layout math in `ZoomOsdModel.js` with Node and is skipped when Node is not installed.
 
 Set `LUA` and `LUAC` to pick an interpreter, for example `LUA=lua5.4 LUAC=luac5.4 tests/run`. The GitHub Actions workflow in `.github/workflows/test.yml` runs the same command on every push and pull request, plus `omarchy plugin validate`-equivalent checks on `manifest.json`.
 
@@ -141,7 +141,7 @@ Sections 1 to 3, 7, 8 and 10 need one monitor (10.6 needs two). Section 4 needs 
 | 9.4 | Install another plugin that sets a screen shader (for example a per-window inversion plugin) while a monitor is frozen | one notification that another shader is active; the plugin's invert and frozen zoom step aside |
 | 9.5 | `tests/run` in the checkout | every test file passes |
 | 9.6 | `install.sh --uninstall`, then `install.sh` on a `hyprland.lua` that has `require("hypr.desktops")` | the block lands above that line (and above its comment); no "Magnifier plugin is not loaded" notification after the reload |
-| 9.7 | `omarchy-magnifier doctor` | prints config errors (or none), runtime Lua errors from the log (or none), the bind count and the status; the folder it names holds `configerrors.txt`, `hyprland-*.log`, `binds.txt`, `monitors.json` and the state files |
+| 9.7 | `omarchy-magnifier doctor` | prints config errors (or none), runtime Lua errors from the log (or none), the bind count and the status; the folder it names is mode `700` with files of mode `600` and holds `configerrors.txt`, `hyprland-*.log`, `binds.txt` (magnifier binds only), `monitors.json` (no `serial`) and the state files; no notification history unless `--with-notifications` is given |
 
 ### 10. Lock screen
 

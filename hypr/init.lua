@@ -125,12 +125,56 @@ for _, k in ipairs({ "background", "text", "border" }) do
   if cfg.osd_style[k] and not is_color(cfg.osd_style[k]) then cfg.osd_style[k] = false end
 end
 
+-- Every state file of the plugin lives in $XDG_RUNTIME_DIR: a directory that
+-- only the owner can read and write, and that is gone after a reboot. There is
+-- no fallback to /tmp or to any other shared directory, where another local
+-- user could plant or change those files (the lock screen flag, the frozen
+-- views, the generated shader). Hyprland itself does not start without
+-- XDG_RUNTIME_DIR, so in a real session the check below never fails.
+--
+-- A set variable is not enough: it could name /tmp. /run/user/<uid> is the
+-- directory logind makes (owner-only by construction) and is accepted from the
+-- user id in /proc alone, with no subprocess. Any other path is checked once
+-- per config load with `test` and `stat`: a directory, ours, mode 700. The
+-- answer is read from the command's output, not from its exit status:
+-- Hyprland reaps its own children, so inside it a status is never reported.
+local function quote(value)
+  return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
+end
+
+local function own_uid()
+  local f = io.open("/proc/self/status", "r")
+  if not f then return nil end
+  local uid = f:read("a"):match("\nUid:%s+(%d+)")
+  f:close()
+  return uid
+end
+
+local function private_dir(path)
+  if type(path) ~= "string" or path:sub(1, 1) ~= "/" then return false end
+  local uid = own_uid()
+  if uid and path == "/run/user/" .. uid then return true end
+  local q = quote(path)
+  local p = io.popen("[ -d " .. q .. " ] && [ -O " .. q .. " ] && [ \"$(stat -c %a -- " .. q .. ")\" = 700 ] && echo private", "r")
+  if not p then return false end
+  local answer = p:read("a")
+  p:close()
+  return answer == "private\n"
+end
+
+local runtime = os.getenv("XDG_RUNTIME_DIR")
+if runtime then runtime = runtime:gsub("/+$", "") end
+if not private_dir(runtime) then
+  hl.exec_cmd("omarchy-notification-send 'Magnifier plugin: XDG_RUNTIME_DIR is not a directory that only you can use, so the plugin is not loaded'")
+  return nil
+end
+
 local mag = {
   dir = dir,
   plugin_id = "jpdoesdev.magnifier",
   ipc_target = "magnifier",
   settings = cfg,
-  runtime = os.getenv("XDG_RUNTIME_DIR") or "/tmp",
+  runtime = runtime,
   state_home = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state"),
   state = { memory = {} }, -- filled by magnifier.lua (zoom) and jump.lua (per-monitor memory)
 }

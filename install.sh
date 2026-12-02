@@ -19,7 +19,9 @@ HYPR_MAIN="$HYPR_DIR/hyprland.lua"
 PLUGINS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
 BIN_DIR="$HOME/.local/bin"
 CLI_LINK="$BIN_DIR/omarchy-magnifier"
-RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+# The plugin keeps its state files only in $XDG_RUNTIME_DIR (owner-only); there
+# is no fallback to a shared directory such as /tmp.
+RUNTIME="${XDG_RUNTIME_DIR:-}"
 LOCK_FLAG="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/magnifier-mouse-lock.lua"
 BEGIN_MARK="-- >>> omarchy-magnifier >>>"
 END_MARK="-- <<< omarchy-magnifier <<<"
@@ -135,6 +137,10 @@ remove_block() {
 }
 
 install() {
+  # The path is written into hyprland.lua inside a Lua string.
+  if [[ $PLUGIN_DIR == *[\"\\]* || $PLUGIN_DIR == *$'\n'* ]]; then
+    die "the plugin path contains a quote, a backslash or a line break; move the checkout to a plain path: $PLUGIN_DIR"
+  fi
   [[ -f $PLUGIN_DIR/hypr/init.lua && -f $PLUGIN_DIR/manifest.json ]] || die "run this from the plugin checkout; hypr/init.lua not found next to $0"
   if [[ ! -f $HYPR_MAIN ]]; then
     die "$HYPR_MAIN not found. This plugin needs Omarchy 4 with the Lua Hyprland config."
@@ -235,9 +241,13 @@ uninstall() {
     say "removed the plugin link at $PLUGINS_DIR/$PLUGIN_ID"
   fi
 
-  rm -f "$LOCK_FLAG" "$RUNTIME"/omarchy-magnifier-state "$RUNTIME"/omarchy-magnifier-frozen \
-    "$RUNTIME"/omarchy-magnifier.frag "$RUNTIME"/omarchy-magnifier-unlocked \
-    "$RUNTIME"/omarchy-magnifier-screen-locked
+  rm -f "$LOCK_FLAG"
+  if [[ $RUNTIME == /* ]]; then
+    rm -f "$RUNTIME"/omarchy-magnifier-state "$RUNTIME"/omarchy-magnifier-frozen \
+      "$RUNTIME"/omarchy-magnifier.frag "$RUNTIME"/omarchy-magnifier-unlocked \
+      "$RUNTIME"/omarchy-magnifier-screen-locked "$RUNTIME"/omarchy-magnifier-inverted \
+      "$RUNTIME"/omarchy-magnifier-lock-retries
+  fi
 
   if in_session; then
     if shell_running; then
