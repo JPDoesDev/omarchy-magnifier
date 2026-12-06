@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-06
+
+### Security
+
+- `install.sh` no longer writes into `~/.config/hypr/hyprland.lua`. It builds the new text in a temporary file next to the config and renames that file over it, so the config is always the old text or the new text, never a part of either, also when the script is interrupted or the disk is full. A config that is a symbolic link stays one: the file behind it is replaced. The file mode is kept.
+- `install.sh` changes the config only when its block is complete: one opening marker line and one closing marker line, in that order. `install.sh --uninstall` on a block without its closing marker used to delete everything from the opening marker to the end of the file. A damaged block (a marker missing, there twice, in the wrong order, or sharing its line with other text) now stops both the install and the uninstall with a message that names the problem, before anything is changed.
+- The new text is checked before the rename: the block is in the wanted state, the line count changed by exactly the block, and every line outside the block is still there in the same order. The script also stops if the config changed while it was running, and refuses a config it cannot write or one with more than one hard link (a rename would leave the other name on the old text).
+- The working copies of the config are made next to it, with mode `600`, and are removed when the script ends. Nothing is written to `/tmp`.
+
+### Fixed
+
+- `install.sh` puts the block above `require("hypr.desktops")` only when that require is a statement of its own at the start of a line. It matched the text anywhere before, so a require inside a table got the block in the middle of that table, which broke the config; the block now goes to the end of the file, with the warning about the order. A require directly under a long comment (`--[[ ... --]]`) got the block inside the comment, where it never ran; it now goes between the comment and the require.
+- A broken symbolic link at `~/.local/bin/omarchy-magnifier` or at the plugin link stopped `install.sh` half way, after the config was changed. It is now reported and left alone, like any other file that is not the plugin's.
+
+### Changed
+
+- `install.sh --uninstall` gives back the file as it was before the install, byte for byte, also when the block was put above `require("hypr.desktops")` (the blank line under the block stayed behind before). One exception: a last line that had no line break keeps the one the install gave it.
+
+### Added
+
+- `tests/install-test.sh` covers the install and the uninstall of the block, every kind of damaged block, and a config that is a symbolic link, read-only or hard-linked.
+
 ## [1.2.1] - 2026-12-02
 
 ### Security
@@ -83,7 +105,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `omarchy-magnifier` command line tool: `zoom in|out|toggle|preset|off|set <n>|status`, `jump next|prev`, `lock on|off|toggle|status`, `unfreeze`.
 - `install.sh` that adds the settings block and the `dofile` line to `hyprland.lua`, links the command line tool into `~/.local/bin` and reloads Hyprland; `install.sh --uninstall` reverses it.
 
-[Unreleased]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JPDoesDev/omarchy-magnifier/compare/v1.0.0...v1.1.0
