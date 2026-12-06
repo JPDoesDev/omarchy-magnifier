@@ -48,7 +48,7 @@ omarchy plugin add https://github.com/JPDoesDev/omarchy-magnifier --enable
 
 `install.sh` does four things, and does each only once even if you run it again:
 
-1. Adds a marked settings block and the `dofile(...)` line to `~/.config/hypr/hyprland.lua`, at the end, or above an existing `require("hypr.desktops")` line, since that module uses the plugin's Lua API and must load after it.
+1. Adds a marked settings block and the `dofile(...)` line to `~/.config/hypr/hyprland.lua`, at the end, or above an existing `require("hypr.desktops")` line, since that module uses the plugin's Lua API and must load after it. The file is never edited in place: the new text is written beside it, checked, and renamed over it. If the block is already there but damaged (a marker line missing or changed), the script stops and changes nothing.
 2. Symlinks `bin/omarchy-magnifier` into `~/.local/bin` so the command line tool is on your path.
 3. Makes sure the popup plugin is enabled in `omarchy-shell`.
 4. Reloads Hyprland and checks that the bindings and the popup answer.
@@ -274,7 +274,7 @@ Two steps, the reverse of the install:
 omarchy plugin remove jpdoesdev.magnifier
 ```
 
-`install.sh --uninstall` removes the marked settings block and the `dofile(...)` line from `~/.config/hypr/hyprland.lua`, removes the `~/.local/bin/omarchy-magnifier` symlink, deletes the mouse lock rule file and the runtime files, sets the zoom back to 100%, disables the popup plugin and reloads Hyprland. `omarchy plugin remove` then deletes the checkout. Nothing is left behind, and no `sudo` is needed at any point.
+`install.sh --uninstall` removes the marked settings block and the `dofile(...)` line from `~/.config/hypr/hyprland.lua` (only a complete block, from its opening marker line to its closing marker line; with a damaged block it stops and changes nothing), removes the `~/.local/bin/omarchy-magnifier` symlink, deletes the mouse lock rule file and the runtime files, sets the zoom back to 100%, disables the popup plugin and reloads Hyprland. `omarchy plugin remove` then deletes the checkout. Nothing is left behind, and no `sudo` is needed at any point.
 
 ## How it works
 
